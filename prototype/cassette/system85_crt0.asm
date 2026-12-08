@@ -65,11 +65,10 @@ puart_msr  equ  83H
 ;pdac    equ  60H
 
 ; *** 82c52 UART COMMANDS ETC ***
-; TODO change to 1200 baud 2 stop bits interrupts disabled
 ucr_init  equ 3FH ;00111111b 00 = reserved, 11 = 8 DATA, 11x = 1 parity none, 1 = 2 stop bit
-mcr_init  equ 20H ;00100100b 0 = must, 0 modem int disabled, 1 rx enable, 00 normal mode, 1 int en, 00 DTR RTS high
-; XTAL is 1.8432 MHz prescale 3 divisor 4 give 9600 baud
-brsr_init equ 0A9H ;10101001b 1 = co is baud rate gen 01010 = divisor 128, 01 = prescale 3
+mcr_init  equ 20H ;00100000b 0 = must, 0 modem int disabled, 1 rx enable, 00 normal mode, 0 int disabled,, 00 DTR RTS high
+; XTAL is 1.8432 MHz prescale 3 divisor 32 give 1200 baud
+brsr_init equ 0A1H ;10100001b 1 = co is baud rate gen 01000 = divisor 32, 01 = prescale 3
 
 ; *** SERIAL EEPROM COMMANDS AND SIZE ***
 ;eepgsz  equ  64     ;IMPLEMENTATION ALLOWS MAX PAGE SIZE 256 BYTE
@@ -82,8 +81,7 @@ brsr_init equ 0A9H ;10101001b 1 = co is baud rate gen 01010 = divisor 128, 01 = 
 
 ;------ place uart rx buff at top of ram align to 256 byte boundary ------
 ;------ locate get & put index together for single 16bit r/w access ------
-; TODO change to data structures for circular buffer
-; TODO read zcc cruntime rules and junk for memory map details for heap stack etc
+; TODO cleanup maybe at some point
         defc    _urxbuf   = 0xFF00
         defc    _putidx   = (_urxbuf-1)
         defc    _getidx   = (_urxbuf-2)
@@ -170,8 +168,26 @@ _led_off:
 	sim
 	ret
 
+; extern char poll_82c52_uart(char *c)  ;returns 1 when polled to c 0 when no data
+_poll_82c52_uart:
+	;TODO
+	ret
+
 ;-------------------------------------------------------------------------
-; TODO function poll, circular queue, start bit check, bit bang read, bit bang send as one function
+; SIO commands bitbang SID and SOD pins on 8085 to act as a 9600 baud UART
+;-------------------------------------------------------------------------
+
+; extern char poll_sio_uart(char *c)  ;returns 1 when polled to c 0 when no start bit detected
+; This should be polled every half bit (180 us or 1104 machine cycles) to ensure framing.
+_poll_sio_uart:
+	;TODO
+	ret
+
+; extern void sio_uart_putc(char c)
+_sio_uart_putc:
+	ret
+
+;-------------------------------------------------------------------------
 program:
         call    target_init
         call    crt0_init
@@ -209,11 +225,11 @@ target_init:
         ld      a,0C0H          ;START TIMER COMMAND
         out     (piocmd),a      ;SEND TO 8155 CONFIG REG
 ;8085_interrupt
-;TODO mask all interrupts
-	ld      a,1Dh
+;Commenting out interrupt enable code. May want this back later
+	;ld      a,1Dh
         ;ld      a,19H           ;RST F/F & ENABLE 7.5 & 6.5
-        sim                     ;SET THE NEW MASK
-        ei                      ;ENABLE INTERRUPT
+        ;sim                     ;SET THE NEW MASK
+        ;ei                      ;ENABLE INTERRUPT
         ret
 
 ;-------------------------------------------------------------------------

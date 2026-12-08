@@ -48,6 +48,15 @@ extern uint16_t get_msec(void);
 extern void led_on(void);
 extern void led_off(void);
 
+// returns 1 when polled to c 0 when no data
+extern char poll_82c52_uart(char *c);
+
+// returns 1 when polled to c 0 when no start bit detected
+// This should be polled every half bit (180 us or 1104 machine cycles) to ensure framing.
+extern char poll_sio_uart(char *c);
+
+extern void sio_uart_putc(char c);
+
 /*********************************************************************
 * bool ee_mem_rd(uint8_t *pDest, uint16_t u16Addr, uint16_t u16Len)
 * \\ read consecutive stream of bytes from non volatile eeprom memory
