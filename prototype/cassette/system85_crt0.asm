@@ -58,6 +58,9 @@ puart_rbr  equ  80H
 puart_usr  equ  81H
 puart_msr  equ  83H
 
+BITSOUT    equ  11
+BITTIME    equ  0113H
+
 ;pspiclk equ  20H    ;DUMMY WRITE TO GENERATE CLOCK
 ;pselect equ  30H    ;TWO BIT OUTPUT REGISTER
 ;padc1   equ  40H    ;ADC CONV.TIME 140 MICROSEC FROM
@@ -170,7 +173,16 @@ _led_off:
 
 ; extern char poll_82c52_uart(char *c)  ;returns 1 when polled to c 0 when no data
 _poll_82c52_uart:
-	;TODO
+	in puart_usr
+	and 80h           ; Data ready bit
+	jz no_82c52_data
+	in puart_rbr      ; Data is ready so read it to a
+	ld (hl), a        ; Write it to *c
+	ld l, 1
+	ret
+no_82c52_data:
+	ld h, 0 ; TODO optional?
+	ld l, 0
 	ret
 
 ;-------------------------------------------------------------------------
@@ -185,6 +197,27 @@ _poll_sio_uart:
 
 ; extern void sio_uart_putc(char c)
 _sio_uart_putc:
+	;di add back if we ever use interrupts
+	mvi     b,BITSOUT       ; Number of output bits
+	xra     a               ; Clear carry for a zero start bit
+CO1:
+	mvi     a,080H          ; Set the MSB to shift into the SDE flag
+	rar                     ; Shift one into SDE and carry into SOD flag
+	cmc                     ; ??? This appears to be useless, carry is  set below
+	sim                     ; Output start, data, or stop bit
+	lxi     h,BITTIME       ; Load the time delay for one bit width
+CO2:
+	dcr     l               ; Wait for bit time
+	jnz     CO2
+	dcr     h
+	jnz     CO2
+	stc                     ; Shift in ones for stop bit(s)
+	mov     a,c             ; Get char to send
+	rar                     ; LSB of char into carry to send
+	mov     c,a             ; Store rotated data
+	dcr     b
+	jnz     CO1             ; Send next bit
+	;ei add back if we ever use interrupts
 	ret
 
 ;-------------------------------------------------------------------------

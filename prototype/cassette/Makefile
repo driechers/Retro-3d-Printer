@@ -1,5 +1,5 @@
 CC = zcc
-CFLAGS = +system85 -vn -DPOSIX -DMD=2 -DBUFSIZ=512
+CFLAGS = +system85 -vn
 LDFLAGS = +system85 -vn -create-app -crt0 system85_crt0.asm
 
 OBJ = cassette.o
