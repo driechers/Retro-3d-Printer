@@ -45,8 +45,8 @@ void main(void)
 	while(1) {
 		if(poll_sio_uart(&c))
 			sio_uart_putc(c);
-		else
-			sio_uart_putc('.');
+		//else
+		//	sio_uart_putc('.');
 	}
 /*
 		//c = io_inp(0x81);

@@ -206,13 +206,13 @@ _poll_sio_uart:
 CI1:                            ;   does not include stop bits
         rim                     ; Wait for a zero indicating a start bit
         ora     a
-        jm      CI1
-        lxi     h,HALFBIT       ; delay a half bit time to get to the middle of the start bit
-CI2:
-        dcr     l
-        jnz     CI2
-        dcr     h
-        jnz     CI2
+        jm      no_sio_data:
+;        lxi     h,HALFBIT       ; delay a half bit time to get to the middle of the start bit
+;CI2: half bit may run past current bit
+;        dcr     l
+;        jnz     CI2
+;        dcr     h
+;        jnz     CI2
 CI3:
         lxi     h,BITTIME       ; delay to the middle of the next data bit
 CI4:
@@ -239,6 +239,11 @@ CI5:
 	mov	m, a
 	push	hl
 	ld l, 1
+	push	de
+        ret
+no_sio_data:
+	ld h, 0
+	ld l, 0
 	push	de
         ret
 
