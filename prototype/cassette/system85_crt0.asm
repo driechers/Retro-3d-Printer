@@ -177,20 +177,16 @@ _led_off:
 
 ; extern char poll_82c52_uart(char *c)  ;returns 1 when polled to c 0 when no data
 _poll_82c52_uart:
-	;in a, (puart_usr)
-	;cz _led_on
 	rim
 	and 20h
 	jz no_82c52_data
 	in a, (puart_rbr)      ; Data is ready so read it to a
 	ld (hl), a        ; Write it to *c
 	ld l, 1
-	ld a, 1
 	ret
 no_82c52_data:
 	ld h, 0
 	ld l, 0
-	ld a, 0
 	ret
 
 ;-------------------------------------------------------------------------
