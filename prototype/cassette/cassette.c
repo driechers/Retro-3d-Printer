@@ -43,6 +43,10 @@ void main(void)
 	sio_uart_putc('U');
 	enum state_t state = DISABLED;
 	while(1) {
+		if(poll_sio_uart(&c))
+			sio_uart_putc(c);
+		else
+			sio_uart_putc('.');
 	}
 /*
 		//c = io_inp(0x81);

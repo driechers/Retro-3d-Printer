@@ -64,7 +64,7 @@ puart_msr  equ  83H
 BITTIME    equ  0113H
 HALFBIT    equ  010AH
 BITSOUT    equ  11
-BITIN      equ  9
+BITSIN     equ  9
 
 
 ;pspiclk equ  20H    ;DUMMY WRITE TO GENERATE CLOCK
@@ -179,6 +179,7 @@ _led_off:
 	ret
 
 ; extern char poll_82c52_uart(char *c)  ;returns 1 when polled to c 0 when no data
+; TODO this may stop working and need a pop pop push push
 _poll_82c52_uart:
 	rim
 	and 20h
@@ -199,8 +200,47 @@ no_82c52_data:
 ; extern char poll_sio_uart(char *c)  ;returns 1 when polled to c 0 when no start bit detected
 ; This should be polled every half bit (180 us or 1104 machine cycles) to ensure framing.
 _poll_sio_uart:
-	;TODO
-	ret
+	pop	de
+        di
+        mvi     b,BITSIN        ; Loop count is number of bits to be read minus one
+CI1:                            ;   does not include stop bits
+        rim                     ; Wait for a zero indicating a start bit
+        ora     a
+        jm      CI1
+        lxi     h,HALFBIT       ; delay a half bit time to get to the middle of the start bit
+CI2:
+        dcr     l
+        jnz     CI2
+        dcr     h
+        jnz     CI2
+CI3:
+        lxi     h,BITTIME       ; delay to the middle of the next data bit
+CI4:
+        dcr     l
+        jnz     CI4
+        dcr     h
+        jnz     CI4
+
+        rim                     ; read the next data bit
+        ral                     ; shift the data bit into the carry flag
+        dcr     b               ; exit if all of the bits have been read
+        jz      CI5
+        mov     a,c             ; character in progress into A
+        rar                     ; shift the data bit from carry into the MSB
+        mov     c,a             ; store the character back into C
+        nop
+        jmp     CI3             ; get the next bit
+
+CI5:
+        mov     a,c             ; return the character in A
+        out     0FAH            ; DEBUG: output the char value for the logic analyzer
+        ;ei
+	pop	hl
+	mov	m, a
+	push	hl
+	ld l, 1
+	push	de
+        ret
 
 ; extern void sio_uart_putc(char c)
 _sio_uart_putc:
