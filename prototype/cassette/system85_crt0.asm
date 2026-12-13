@@ -230,10 +230,6 @@ CO2:
 	mov     c,a             ; Store rotated data
 	dcr     b
 	jnz     CO1             ; Send next bit
-	;pop	bc
-	;ei add back if we ever use interrupts
-	;xthl
-;forever: jmp forever
 	ret
 
 ;-------------------------------------------------------------------------
