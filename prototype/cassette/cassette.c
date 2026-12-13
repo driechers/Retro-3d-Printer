@@ -36,14 +36,24 @@ void main(void)
 	// Debug prints 1200 baud on unused tx pin to cassette
 	uart_puts("Started System85\r\n");
 
+	sio_uart_putc('U');
+	sio_uart_putc('U');
+	sio_uart_putc('U');
+	sio_uart_putc('U');
+	sio_uart_putc('U');
 	enum state_t state = DISABLED;
 	while(1) {
+	}
+/*
 		//c = io_inp(0x81);
 		//printf("0x%x\r\n", c);
 			//uart_putc(c);
-		if(poll_82c52_uart(&c))
-			uart_putc(c);
+//		if(poll_82c52_uart(&c))
+//			uart_putc(c);
+		led_on();
 	
+		for(int i=0; i < 32000; i++);
+		led_off();
 		for(int i=0; i < 32000; i++);
 		//uart_putc(c);
 		//sio_uart_putc(".");
@@ -54,4 +64,5 @@ void main(void)
 		// TODO send if ready
 		// TODO poll sio in wait ok state
 	}
+	*/
 }

@@ -61,8 +61,11 @@ puart_rbr  equ  80H
 puart_usr  equ  81H
 puart_msr  equ  83H
 
-BITSOUT    equ  11
 BITTIME    equ  0113H
+HALFBIT    equ  010AH
+BITSOUT    equ  11
+BITIN      equ  9
+
 
 ;pspiclk equ  20H    ;DUMMY WRITE TO GENERATE CLOCK
 ;pselect equ  30H    ;TWO BIT OUTPUT REGISTER
@@ -201,9 +204,13 @@ _poll_sio_uart:
 
 ; extern void sio_uart_putc(char c)
 _sio_uart_putc:
-	;di add back if we ever use interrupts
-	pop	bc
-	push	bc
+	di; add back if we ever use interrupts
+	pop	de
+	pop	hl
+	push	hl
+	push	de
+	mov	c, l
+	;push	bc
 	mvi     b,BITSOUT       ; Number of output bits
 	xra     a               ; Clear carry for a zero start bit
 CO1:
@@ -223,7 +230,10 @@ CO2:
 	mov     c,a             ; Store rotated data
 	dcr     b
 	jnz     CO1             ; Send next bit
+	;pop	bc
 	;ei add back if we ever use interrupts
+	;xthl
+;forever: jmp forever
 	ret
 
 ;-------------------------------------------------------------------------
