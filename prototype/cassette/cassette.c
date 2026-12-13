@@ -29,13 +29,24 @@ enum meat_mode_t
 // extern char poll_sio_uart(char *c)
 // extern void sio_uart_putc(char c)
 
+char c='.';
 void main(void)
 {
+	c = '.';
 	// Debug prints 1200 baud on unused tx pin to cassette
-	uart_puts("Started System85\n");
+	uart_puts("Started System85\r\n");
 
 	enum state_t state = DISABLED;
 	while(1) {
+		//c = io_inp(0x81);
+		//printf("0x%x\r\n", c);
+			//uart_putc(c);
+		if(poll_82c52_uart(&c))
+			uart_putc(c);
+	
+		for(int i=0; i < 32000; i++);
+		//uart_putc(c);
+		//sio_uart_putc(".");
 		// TODO poll
 		// TODO enqueue
 

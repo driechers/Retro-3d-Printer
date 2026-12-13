@@ -25,6 +25,9 @@
         PUBLIC    _get_msec
         PUBLIC    _led_on
         PUBLIC    _led_off
+        PUBLIC    _poll_82c52_uart
+	PUBLIC    _poll_sio_uart
+	PUBLIC    _sio_uart_putc
 
         PUBLIC    puart_tbr
         PUBLIC    puart_usr
@@ -71,7 +74,8 @@ BITTIME    equ  0113H
 ucr_init  equ 3FH ;00111111b 00 = reserved, 11 = 8 DATA, 11x = 1 parity none, 1 = 2 stop bit
 mcr_init  equ 20H ;00100000b 0 = must, 0 modem int disabled, 1 rx enable, 00 normal mode, 0 int disabled,, 00 DTR RTS high
 ; XTAL is 1.8432 MHz prescale 3 divisor 32 give 1200 baud
-brsr_init equ 0A1H ;10100001b 1 = co is baud rate gen 01000 = divisor 32, 01 = prescale 3
+;brsr_init equ 0A9H ;10101011b 1 = co is baud rate gen 01010 = divisor 128, 01 = prescale 5 = 300 baud
+brsr_init equ 0A3H ;10100011b 1 = co is baud rate gen 01000 = divisor 32, 01 = prescale 5 = 1200 baud
 
 ; *** SERIAL EEPROM COMMANDS AND SIZE ***
 ;eepgsz  equ  64     ;IMPLEMENTATION ALLOWS MAX PAGE SIZE 256 BYTE
@@ -173,16 +177,20 @@ _led_off:
 
 ; extern char poll_82c52_uart(char *c)  ;returns 1 when polled to c 0 when no data
 _poll_82c52_uart:
-	in puart_usr
-	and 80h           ; Data ready bit
+	;in a, (puart_usr)
+	;cz _led_on
+	rim
+	and 20h
 	jz no_82c52_data
-	in puart_rbr      ; Data is ready so read it to a
+	in a, (puart_rbr)      ; Data is ready so read it to a
 	ld (hl), a        ; Write it to *c
 	ld l, 1
+	ld a, 1
 	ret
 no_82c52_data:
-	ld h, 0 ; TODO optional?
+	ld h, 0
 	ld l, 0
+	ld a, 0
 	ret
 
 ;-------------------------------------------------------------------------
@@ -198,6 +206,8 @@ _poll_sio_uart:
 ; extern void sio_uart_putc(char c)
 _sio_uart_putc:
 	;di add back if we ever use interrupts
+	pop	bc
+	push	bc
 	mvi     b,BITSOUT       ; Number of output bits
 	xra     a               ; Clear carry for a zero start bit
 CO1:
