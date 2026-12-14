@@ -208,9 +208,10 @@ CI1:                            ;   does not include stop bits
         ora     a
         jm      no_sio_data:
 ;        lxi     h,HALFBIT       ; delay a half bit time to get to the middle of the start bit
-;CI2: half bit may run past current bit
-;        dcr     l
-;        jnz     CI2
+	lxi	h, 5
+CI2: ;half bit may run past current bit
+        dcr     l
+        jnz     CI2
 ;        dcr     h
 ;        jnz     CI2
 CI3:
