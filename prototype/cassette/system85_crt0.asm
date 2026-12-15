@@ -198,7 +198,6 @@ intr65: ; ISR triggered by inverter on SIN.
 	push	af
 	push	hl
 	push	bc
-	call _led_on
         mvi     b,BITSIN        ; Loop count is number of bits to be read minus one
         lxi     h,HALFBIT       ; delay a half bit time to get to the middle of the start bit
 CI2:
@@ -234,6 +233,7 @@ CI5:
         ld      a,(_getidx)     ;peek the get index
         cp      l               ;compare with put
         jp      z,sio_i_skip    ;put==get means buffer full
+	;call _led_on
         ld      a,l             ;updated put index to a
         ld      (_putidx),a     ;and store it
 sio_i_skip:
@@ -265,7 +265,7 @@ _led_off:
 
 ; extern void sio_uart_putc(char c)
 _sio_uart_putc:
-	di; add back if we ever use interrupts
+	di
 	pop	de
 	pop	hl
 	push	hl
@@ -291,6 +291,7 @@ CO2:
 	mov     c,a             ; Store rotated data
 	dcr     b
 	jnz     CO1             ; Send next bit
+	ei
 	ret
 
 
