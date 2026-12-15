@@ -16,6 +16,7 @@
 ; Some scope definitions
 ;-------------------------------------------------------------------------
         EXTERN    _main           ;main() is always external to crt0 code
+	EXTERN    _add_cassette_byte
 
         PUBLIC    __Exit         ;jp'd to by exit()
         PUBLIC    l_dcal          ;jp(hl)
@@ -168,28 +169,24 @@ intr55:
         ei                      ;ENABLE INTERRUPT
 	; END Critical Section
         push    hl
-	; TODO redo to use 16 bit circular buffer in _casbuf
-        ld      a,(_putidx)     ;get the buffer put index
-        ld      l,a             ;prepare for memory access
-        ld      h,_urxbuf/256   ;msb of buffer address
 	in	a,(puart_usr)	; TODO move up and maybe try INTR and not DR again
 	and	80h		; Make sure there is data ready
 	jz	i_skip
         in      a,(puart_rbr)   ;get the char from uart
-        out     (puart_tbr),a   ;WRITE IT TO 8252 echo back for debug
-        ld      (hl),a          ;poke it to buffer
-        inc     l               ;bump buf put index
-        ld      a,(_getidx)     ;peek the get index
-        cp      l               ;compare with put
-        jp      z,i_skip        ;put==get means buffer full
-        ld      a,l             ;updated put index to a
-        ld      (_putidx),a     ;and store it
+        ;out     (puart_tbr),a   ;WRITE IT TO 8252 echo back for debug TODO WTF here it prints twice
+	push	bc
+	mov	c,a
+	push	bc
+	call    _add_cassette_byte
+	pop	bc
+	pop	bc
+        ;out     (puart_tbr),a   ;WRITE IT TO 8252 echo back for debug TODO WTF here it prints once
 i_skip: pop     hl
 	; Unmask This ISR
 	ld      a,1Ch		; 0b00011100 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 unmasked
         sim                     ;SET THE NEW MASK
-        pop     af
         ei
+        pop     af
         ret
 
 intr65: ; ISR triggered by inverter on SIN.
@@ -343,6 +340,7 @@ target_init:
         ret
 
 ;-------------------------------------------------------------------------
+; TODO double check understanding of memory map
         defc    __crt_org_bss = CRT_ORG_BSS
         defc    __crt_model = 1
 
