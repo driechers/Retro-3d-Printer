@@ -96,9 +96,6 @@ brsr_init equ 0A3H ;10100011b 1 = co is baud rate gen 01000 = divisor 32, 01 = p
         defc    _getidx   = (_urxbuf-2)
         defc    _mstick   = (_urxbuf-4)
         defc    _scrtchpd = (_urxbuf-16)
-        defc    _casputidx   = (_urxbuf-32)
-        defc    _casgetidx   = (_urxbuf-34)
-	defc	_casbuf   = 0xFD00; IDK where the fuck to put this just needs to be bigger
 
 ;------ below rx buffer and some additional data we place the stack ------
         defc    REGISTER_SP = _scrtchpd
@@ -135,7 +132,7 @@ trap:   ret                     ;TRAP not used
 rst5:   ret                     ;RST5 not used
         defs    $2C-ASMPC
 
-rst55:                          ;RST5.5 82c52 uart dr
+rst55:  di                      ;RST5.5 82c52 uart dr
 	jp	intr55
         defs    $30-ASMPC
 
@@ -150,6 +147,7 @@ rst7:   ret                     ;RST7 not used
         defs    $3C-ASMPC
 
 rst75:  di                      ;RST7.5 timer isr
+	push	af
         push    hl 
         lhld    _mstick         ;millisec count location
         inc     hl              ;increment milliseconds
@@ -164,34 +162,37 @@ rst75:  di                      ;RST7.5 timer isr
 intr55:
 	; Minimize critcal section by masking off RST5.5 and enabling 6.5
         push    af
-	ld      a,1Dh		; 0b00011101 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 masked
-        sim                     ;SET THE NEW MASK
-        ei                      ;ENABLE INTERRUPT
+	;ld      a,1Dh		; 0b00011101 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 masked
+        ;sim                     ;SET THE NEW MASK
+        ;ei                      ;ENABLE INTERRUPT
 	; END Critical Section
+	; Preserve Remaining Registers
         push    hl
-	in	a,(puart_usr)	; TODO move up and maybe try INTR and not DR again
-	and	80h		; Make sure there is data ready
-	jz	i_skip
-        in      a,(puart_rbr)   ;get the char from uart
-        ;out     (puart_tbr),a   ;WRITE IT TO 8252 echo back for debug TODO WTF here it prints twice
 	push	bc
+	push	de
+
+        in      a,(puart_rbr)   ;get the char from uart
 	mov	c,a
+
 	push	bc
 	call    _add_cassette_byte
 	pop	bc
+        ;out     (puart_tbr),a   ;WRITE IT TO 8252 echo back for debug
+i_skip:
+	; Restore Registers
+	pop	de
 	pop	bc
-        ;out     (puart_tbr),a   ;WRITE IT TO 8252 echo back for debug TODO WTF here it prints once
-i_skip: pop     hl
-	; Unmask This ISR
-	ld      a,1Ch		; 0b00011100 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 unmasked
-        sim                     ;SET THE NEW MASK
-        ei
+	pop     hl
+	; Unmask This Interrupt
+	;ld      a,1Ch		; 0b00011100 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 unmasked
+        ;sim                     ;SET THE NEW MASK
         pop     af
+        ei
         ret
 
 intr65: ; ISR triggered by inverter on SIN.
 	; We should be on a stop bit.
-	; Entire word must be read in before we unmask
+	;`1 Entire word must be read in before we unmask
 	push	af
 	push	hl
 	push	bc
@@ -256,8 +257,10 @@ _led_on:
 	ret
 
 _led_off:
+	push	af
 	ld	a, 40h
 	sim
+	pop	af
 	ret
 
 ; extern void sio_uart_putc(char c)

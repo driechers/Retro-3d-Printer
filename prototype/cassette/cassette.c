@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include "system85.h"
 
 #define BUFSIZE 2048
@@ -7,25 +8,24 @@ extern void halt(void);
 extern void led_on(void);
 
 unsigned char cas_buf[BUFSIZE];
-unsigned int cas_putidx;
-unsigned int cas_getidx;
+volatile unsigned int cas_putidx;
+volatile unsigned int cas_getidx;
 
 // Called by ISR non-critical section
 void add_cassette_byte(unsigned char b)
 {
-	// TODO something's fucky with my stack
-	if(b == 'U')
-		led_on(); // TODO wtf how come if my debug outs are disabled this does fire sometimes???
-	// Buffer full
-	if(cas_putidx + 1 == cas_getidx) {
-		// TODO Fault LED
+	// Buffer full check (account for rollover)
+	unsigned int next = cas_putidx + 1;
+	if(next >= BUFSIZE)
+	        next = 0;
+	
+	if(next == cas_getidx) {
+		// Buffer full
+		return;
 	}
-
-	cas_buf[cas_putidx++] = b;
-
-	// Rollover
-	if(cas_putidx >= BUFSIZE)
-		cas_putidx = 0;
+	
+	cas_buf[cas_putidx] = b;
+	cas_putidx = next;
 }
 
 // 1 == got a byte
@@ -66,8 +66,9 @@ int main(void)
 			uart_rxget(&c, 1);
 			sio_uart_putc(c);
 		}*/
-		if(get_cassette_byte(&c))
+		if(get_cassette_byte(&c)) {
 			uart_putc(c);
+		}
 	}
 	return 0;
 }
