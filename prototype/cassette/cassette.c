@@ -37,7 +37,8 @@ void add_cassette_byte(unsigned char b)
 	        next = 0;
 	
 	if(next == cas_getidx) {
-		// Buffer full
+		// Buffer full indicate fault
+		led_on();
 		return;
 	}
 	

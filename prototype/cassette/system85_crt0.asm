@@ -230,6 +230,8 @@ CI5:
         inc     l               ;bump buf put index
         ld      a,(_getidx)     ;peek the get index
         cp      l               ;compare with put
+; TODO change this to jnz sio_i_notfull and when full inc _getidx to throw out old data
+; and set an overflow flag
         jp      z,sio_i_skip    ;put==get means buffer full
 	;call _led_on
         ld      a,l             ;updated put index to a
