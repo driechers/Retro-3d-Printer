@@ -57,6 +57,12 @@ int main(void)
 	uart_putc('U');
 	uart_putc('X');
 
+	led_on();
+	for(int i=0; i<32000; i++);
+	led_off();
+	for(int i=0; i<32000; i++);
+	led_on();
+
 	while(1) {
 		// Bitbang sio buffer
 		// TODO could remove a line in this

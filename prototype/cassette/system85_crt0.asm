@@ -250,13 +250,25 @@ _get_msec:
         ret
 
 _led_on:
+        in      a,(pioc)   ; Read when in output mode reflects latch state
+        or      a, 01h     ; Set PC0
+        out     (pioc),a   ; Update output latches
+        ret
+
+_led_off:
+        in      a,(pioc)   ; Read when in output mode reflects latch state
+        and     a, 0FEh    ; Clear PC0
+        out     (pioc),a   ; Update output latches
+        ret
+
+_sio_led_on:
 	push	af
 	ld	a, 0C0h
 	sim
 	pop	af
 	ret
 
-_led_off:
+_sio_led_off:
 	push	af
 	ld	a, 40h
 	sim
@@ -334,7 +346,7 @@ target_init:
         and     3FH             ;MAKE SURE BITS 6,7 ARE ZERO
         or      40H             ;SET MODE CONT. SQUARE WAVE
         out     (ptimh),a       ;SEND TO TIMER HI REGISTER
-        ld      a,0C0H          ;START TIMER COMMAND
+        ld      a,0CCH          ;START TIMER COMMAND Port C Alt 2 (Output mode)
         out     (piocmd),a      ;SEND TO 8155 CONFIG REG
 ;8085_interrupt
 	ld      a,1Ch		; 0b00011100 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 unmasked
