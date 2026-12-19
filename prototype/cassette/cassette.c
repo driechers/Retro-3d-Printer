@@ -89,7 +89,6 @@ int main(void)
 		// Send it to Printer
 		sio_uart_putc(b);
 
-		// TODO port state management
 		switch(state) {
 			case DISABLED:
 				// 1st FF of command sequence
@@ -138,14 +137,26 @@ int main(void)
 				// Did we send a newline?
 				if (b & 0xf0 == 0xc0 || b & 0x0f == 0x0c) {
 					if (!blank_line) {
-					// TODO port this
-		                        //print("")
-		                        //# Wait for ok
-		                        //line = '\n'
-		                        //while line != 'ok':
-		                        //    line = ser.readline().decode('utf-8').strip()
-		                        //    if len(line):
-		                        //        print(line)
+						// Static makes far more efficient ASM for 8085
+						// Individual chars also makes more efficient code gen with unoptimized compiler
+						static unsigned char ok_buf_o;
+						static unsigned char ok_buf_k;
+						static unsigned char ok_buf_n;
+						ok_buf_o = 0;
+						ok_buf_k = 0;
+						ok_buf_n = 0;
+
+						// Wait for ok\n
+						do {
+							// Shift the buffer
+							ok_buf_k = ok_buf_n;
+							ok_buf_o = ok_buf_k;
+							// Receive char to end of buffer
+							// this is the sio uart TODO update up libc names and make it so you can set active console
+							uart_rxget(&ok_buf_n, 1);
+							// print what we get to unused 82c52 serial out to monitor printer output
+							uart_putc(ok_buf_n);
+						} while ( ! (ok_buf_o == 'o' && ok_buf_k == 'k' && ok_buf_n == '\n') );
 					}
 
 					blank_line = TRUE;
