@@ -4,8 +4,25 @@
 
 #define BUFSIZE 2048
 
+#define TRUE 1
+#define FALSE 0
+
 extern void halt(void);
 extern void led_on(void);
+
+enum proto_state {
+        DISABLED = 0,
+        CMD_SEQ,
+        PROC_CMD,
+        ESCAPED,
+        ENABLED
+};
+
+enum mode {
+        DISABLED = 0,
+        STANDARD,
+        NO_SPACE
+};
 
 unsigned char cas_buf[BUFSIZE];
 volatile unsigned int cas_putidx;
@@ -47,33 +64,94 @@ int get_cassette_byte(unsigned char *b)
 
 int main(void)
 {
-	static unsigned char c;
+	// Static makes far more efficient ASM for 8085
+	static unsigned char b;
+	static unsigned char blank_line;
+	static enum proto_state state;
+	static enum mode mode;
 
 	// zcc doesnt seem to initialize these the standard way
 	cas_putidx = 0;
 	cas_getidx = 0;
 
-	uart_putc('U');
-	uart_putc('U');
-	uart_putc('X');
+        // Clear printer state
+        sio_uart_putc(0xff);
+        sio_uart_putc(0xff);
+        sio_uart_putc(0xf9);
 
-	led_on();
-	for(int i=0; i<32000; i++);
-	led_off();
-	for(int i=0; i<32000; i++);
-	led_on();
+	blank_line = FALSE;
 
 	while(1) {
-		// Bitbang sio buffer
-		// TODO could remove a line in this
-		/*if(uart_rxlen()) {
-		 	// This actually gets from the bitbang uart and not uart controller.
-			// Really confusing but I'm lazy.
-			uart_rxget(&c, 1);
-			sio_uart_putc(c);
-		}*/
-		if(get_cassette_byte(&c)) {
-			uart_putc(c);
+		// Blocking read of 1 byte
+		do {} while(!get_cassette_byte(&b));
+
+		// Send it to Printer
+		sio_uart_putc(b);
+
+		// TODO port state management
+		switch(state) {
+			case DISABLED:
+				// 1st FF of command sequence
+				if (b == 0xff)
+					state = CMD_SEQ;
+				break;
+			case CMD_SEQ:
+				// 2nd FF of command sequence
+				if (b == 0xff)
+					state = CMD_SEQ;
+				// FF can indicate character escape when enabled
+				else if (mode != DISABLED)
+					state = ENABLED;
+				break;
+			case PROC_CMD:
+				switch (b) {
+					case 0xf6:
+					case 0xfa:
+						state = DISABLED;
+						mode = DISABLED;
+						break;
+					case 0xfb:
+						uart_puts("################### Enabling Standard Packing ##################\n");
+						mode = STANDARD;
+						state = ENABLED;
+						break;
+					case 0xf7:
+						uart_puts("################### Enabling No Space Packing ##################\n");
+						mode = NO_SPACE;
+						state = ENABLED;
+						break;
+					default:
+						// TODO print b
+						uart_puts("################### UNKNOWN COMMAND \\xff\\xff\\xXX ##################\n");
+				}
+				break;
+			case ESCAPED:
+				state = ENABLED;
+				break;
+			case ENABLED:
+		                if (b == 0xff)
+					state = CMD_SEQ;
+				else if (b & 0xf0 == 0xf0 || b & 0x0f == 0x0f)
+					state = ESCAPED;
+
+				// Did we send a newline?
+				if (b & 0xf0 == 0xc0 || b & 0x0f == 0x0c) {
+					if (!blank_line) {
+					// TODO port this
+		                        //print("")
+		                        //# Wait for ok
+		                        //line = '\n'
+		                        //while line != 'ok':
+		                        //    line = ser.readline().decode('utf-8').strip()
+		                        //    if len(line):
+		                        //        print(line)
+					}
+
+					blank_line = TRUE;
+				}
+				else
+					blank_line = FALSE;
+				break;
 		}
 	}
 	return 0;
