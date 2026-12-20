@@ -28,7 +28,7 @@ unsigned char cas_buf[BUFSIZE];
 volatile unsigned int cas_putidx;
 volatile unsigned int cas_getidx;
 
-// Called by ISR non-critical section
+// Called by ISR TODO non-critical section
 void add_cassette_byte(unsigned char b)
 {
 	// Buffer full check (account for rollover)
@@ -63,6 +63,8 @@ int get_cassette_byte(unsigned char *b)
 	return 1;
 }
 
+// TODO funciton to abort print and return to normal mode called on fault
+
 int main(void)
 {
 	// Static makes far more efficient ASM for 8085
@@ -71,101 +73,120 @@ int main(void)
 	static enum proto_state state;
 	static enum mode mode;
 
+	// Individual chars also makes more efficient code gen with unoptimized compiler
+	static unsigned char ok_buf_o;
+	static unsigned char ok_buf_k;
+	static unsigned char ok_buf_n;
+
 	// zcc doesnt seem to initialize these the standard way
+	ok_buf_o = 0;
+	ok_buf_k = 0;
+	ok_buf_n = 0;
 	cas_putidx = 0;
 	cas_getidx = 0;
+	state = DISABLED;
+	mode = DISABLED;
+	blank_line = FALSE;
+
+	// Clear out bad bits and get to empty command prompt
+	sio_uart_putc('\n');
+	sio_uart_putc('\n');
+	sio_uart_putc('\n');
 
         // Clear printer state
         sio_uart_putc(0xff);
         sio_uart_putc(0xff);
         sio_uart_putc(0xf9);
 
-	blank_line = FALSE;
-
 	while(1) {
-		// Blocking read of 1 byte
-		do {} while(!get_cassette_byte(&b));
+		// Echo what we receive from the printer and maintain ok buffer
+		// this is the sio uart TODO update up libc names and make it so you can set active console
+		if(uart_rxlen()) {
+			// Shift the ok buffer
+			ok_buf_o = ok_buf_k;
+			ok_buf_k = ok_buf_n;
+			// Receive char to end of buffer
+			uart_rxget(&ok_buf_n, 1);
+			// print what we get to unused 82c52 serial out to monitor printer output
+			uart_putc(ok_buf_n);
+			if (ok_buf_n == '\n')
+				uart_putc('\r');
+		}
 
-		// Send it to Printer
-		sio_uart_putc(b);
+		// Read of 1 byte and update state if ready
+		if(get_cassette_byte(&b)) {
+			// Send it to Printer
+			sio_uart_putc(b);
 
-		switch(state) {
-			case DISABLED:
-				// 1st FF of command sequence
-				if (b == 0xff)
-					state = CMD_SEQ;
-				break;
-			case CMD_SEQ:
-				// 2nd FF of command sequence
-				if (b == 0xff)
-					state = CMD_SEQ;
-				// FF can indicate character escape when enabled
-				else if (mode != DISABLED)
-					state = ENABLED;
-				break;
-			case PROC_CMD:
-				switch (b) {
-					case 0xf6:
-					case 0xfa:
-						state = DISABLED;
-						mode = DISABLED;
-						break;
-					case 0xfb:
-						uart_puts("################### Enabling Standard Packing ##################\n");
-						mode = STANDARD;
+			switch(state) {
+				case DISABLED:
+					// 1st FF of command sequence
+					if (b == 0xff)
+						state = CMD_SEQ;
+					break;
+				case CMD_SEQ:
+					// 2nd FF of command sequence
+					if (b == 0xff)
+						state = CMD_SEQ;
+					// FF can indicate character escape when enabled
+					else if (mode != DISABLED)
 						state = ENABLED;
-						break;
-					case 0xf7:
-						uart_puts("################### Enabling No Space Packing ##################\n");
-						mode = NO_SPACE;
-						state = ENABLED;
-						break;
-					default:
-						// TODO print b
-						uart_puts("################### UNKNOWN COMMAND \\xff\\xff\\xXX ##################\n");
-				}
-				break;
-			case ESCAPED:
-				state = ENABLED;
-				break;
-			case ENABLED:
-		                if (b == 0xff)
-					state = CMD_SEQ;
-				else if (b & 0xf0 == 0xf0 || b & 0x0f == 0x0f)
-					state = ESCAPED;
-
-				// Did we send a newline?
-				if (b & 0xf0 == 0xc0 || b & 0x0f == 0x0c) {
-					if (!blank_line) {
-						// Static makes far more efficient ASM for 8085
-						// Individual chars also makes more efficient code gen with unoptimized compiler
-						static unsigned char ok_buf_o;
-						static unsigned char ok_buf_k;
-						static unsigned char ok_buf_n;
-						ok_buf_o = 0;
-						ok_buf_k = 0;
-						ok_buf_n = 0;
-
-						// Wait for ok\n
-						do {
-							// Shift the buffer
-							ok_buf_k = ok_buf_n;
-							ok_buf_o = ok_buf_k;
-							// Receive char to end of buffer
-							// this is the sio uart TODO update up libc names and make it so you can set active console
-							uart_rxget(&ok_buf_n, 1);
-							// print what we get to unused 82c52 serial out to monitor printer output
-							uart_putc(ok_buf_n);
-							if (ok_buf_n == '\n')
-								uart_putc('\r');
-						} while ( ! (ok_buf_o == 'o' && ok_buf_k == 'k' && ok_buf_n == '\n') );
+					break;
+				case PROC_CMD:
+					switch (b) {
+						case 0xf6:
+						case 0xfa:
+							state = DISABLED;
+							mode = DISABLED;
+							break;
+						case 0xfb:
+							uart_puts("################### Enabling Standard Packing ##################\n");
+							mode = STANDARD;
+							state = ENABLED;
+							break;
+						case 0xf7:
+							uart_puts("################### Enabling No Space Packing ##################\n");
+							mode = NO_SPACE;
+							state = ENABLED;
+							break;
+						default:
+							// TODO print b
+							uart_puts("################### UNKNOWN COMMAND \\xff\\xff\\xXX ##################\n");
 					}
+					break;
+				case ESCAPED:
+					state = ENABLED;
+					break;
+				case ENABLED:
+			                if (b == 0xff)
+						state = CMD_SEQ;
+					else if (b & 0xf0 == 0xf0 || b & 0x0f == 0x0f)
+						state = ESCAPED;
 
-					blank_line = TRUE;
-				}
-				else
-					blank_line = FALSE;
-				break;
+					// Did we send a newline?
+					if (b & 0xf0 == 0xc0 || b & 0x0f == 0x0c) {
+						if (!blank_line) {
+							// Wait for ok\n
+							while ( ! (ok_buf_o == 'o' && ok_buf_k == 'k' && ok_buf_n == '\n') ) {
+								// Shift the buffer
+								ok_buf_o = ok_buf_k;
+								ok_buf_k = ok_buf_n;
+								// Blocking receive char to end of buffer
+								// this is the sio uart
+								do {} while(!uart_rxget(&ok_buf_n, 1));
+								// print what we get to unused 82c52 serial out to monitor printer output
+								uart_putc(ok_buf_n);
+								if (ok_buf_n == '\n')
+									uart_putc('\r');
+							}
+						}
+
+						blank_line = TRUE;
+					}
+					else
+						blank_line = FALSE;
+					break;
+			}
 		}
 	}
 	return 0;
