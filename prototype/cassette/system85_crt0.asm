@@ -25,6 +25,8 @@
         PUBLIC    _putidx
         PUBLIC    _getidx
         PUBLIC    _get_msec
+        PUBLIC    _sio_led_on
+        PUBLIC    _sio_led_off
         PUBLIC    _led_on
         PUBLIC    _led_off
         PUBLIC    _sio_uart_putc

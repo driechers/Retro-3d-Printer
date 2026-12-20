@@ -47,6 +47,8 @@ extern uint16_t get_msec(void);
 
 extern void led_on(void);
 extern void led_off(void);
+extern void sio_led_on(void);
+extern void sio_led_off(void);
 
 extern void sio_uart_putc(char c);
 
