@@ -76,14 +76,10 @@ int main(void)
 	uart_putc('U');
 	uart_putc('U');
 	uart_putc('U');
-	sio_uart_putc('U');
-	sio_uart_putc('U');
-	sio_uart_putc('U');
 
 	while(1) {
-		if (uart_rxlen()) {
-			uart_rxget(&rx_from_pr, 1);
-			sio_uart_putc(tx_to_pr);
+		if (uart_rxget(&rx_from_pr, 1)) {
+			//sio_uart_putc(rx_from_pr); // echo back
 			uart_putc(rx_from_pr);
 		}
 		if (get_cassette_byte(&tx_to_pr) )

@@ -64,7 +64,7 @@ puart_msr  equ  83H
 BITTIME    equ  0113H
 HALFBIT    equ  010AH
 BITSOUT    equ  11
-BITSIN     equ  9
+BITSIN     equ  8
 
 ;pspiclk equ  20H    ;DUMMY WRITE TO GENERATE CLOCK
 ;pselect equ  30H    ;TWO BIT OUTPUT REGISTER
@@ -213,15 +213,19 @@ CI4:
 
         rim                     ; read the next data bit
         ral                     ; shift the data bit into the carry flag
-        dcr     b               ; exit if all of the bits have been read
-        jz      CI5
         mov     a,c             ; character in progress into A
         rar                     ; shift the data bit from carry into the MSB
         mov     c,a             ; store the character back into C
-        nop
-        jmp     CI3             ; get the next bit
+        dcr     b               ; exit if all of the bits have been read
+        jnz     CI3
 
+        lxi     h,HALFBIT       ; delay a half bit so this interrupt doesnt fire again
 CI5:
+        dcr     l
+        jnz     CI5
+        dcr     h
+        jnz     CI5
+
 	; C now contains the rx character
         ld      a,(_putidx)     ;get the buffer put index
         ld      l,a             ;prepare for memory access
