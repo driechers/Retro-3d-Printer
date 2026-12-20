@@ -156,6 +156,8 @@ int main(void)
 							uart_rxget(&ok_buf_n, 1);
 							// print what we get to unused 82c52 serial out to monitor printer output
 							uart_putc(ok_buf_n);
+							if (ok_buf_n == '\n')
+								uart_putc('\r');
 						} while ( ! (ok_buf_o == 'o' && ok_buf_k == 'k' && ok_buf_n == '\n') );
 					}
 
