@@ -11,23 +11,23 @@ BAUDRATE = 115200
 with open(sys.argv[1], 'rb') as f:
     with serial.Serial(PORT, BAUDRATE, timeout=1) as ser:
         # Buspirate commands
-        ser.write('m\n') # Mode
+        ser.write(b'm\n') # Mode
         time.sleep(.5)
-        ser.write('3\n') # UART
+        ser.write(b'3\n') # UART
         time.sleep(.5)
-        ser.write('2\n') # 1200 baud
+        ser.write(b'2\n') # 1200 baud
         time.sleep(.5)
-        ser.write('\n')  # 8 bit
+        ser.write(b'\n')  # 8 bit
         time.sleep(.5)
-        ser.write('2\n') # 2 stop bits
+        ser.write(b'2\n') # 2 stop bits
         time.sleep(.5)
-        ser.write('\n')  # Recv Polarity
+        ser.write(b'\n')  # Recv Polarity
         time.sleep(.5)
-        ser.write('2\n') # 2 Normal Mode
+        ser.write(b'2\n') # 2 Normal Mode
         time.sleep(.5)
-        ser.write('(1)\n') # UART Bridge
+        ser.write(b'(1)\n') # UART Bridge
         time.sleep(.5)
-        ser.write('y') # Confirm
+        ser.write(b'y') # Confirm
 
         for i in range(60):
             line = ser.readline().decode('utf-8').strip()
@@ -40,6 +40,6 @@ with open(sys.argv[1], 'rb') as f:
             time.sleep(.00825) # So we don't overrun bus pirate running at 1200
             b = ser.read(1)
             if b:
-                print(b, end='')
+                print(b.decode('utf-8'), end='')
 
     
