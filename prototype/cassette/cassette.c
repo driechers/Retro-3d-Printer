@@ -94,7 +94,7 @@ int main(void)
 	cas_getidx = 0;
 	state = DISABLED;
 	mode = DISABLED;
-	blank_line = FALSE;
+	blank_line = TRUE;
 
 	// Clear out bad bits and get to empty command prompt
 	sio_uart_putc('\n');
@@ -103,11 +103,17 @@ int main(void)
 
 	// Silence the printer to avoid UART corruption issues
 	sio_uart_puts("M155 S0\n"); // Disable temperature auto-report
+	for(int i=0;i<1600;i++);
 	sio_uart_puts("M154 S0\n"); // Disable position auto-report
+	for(int i=0;i<1600;i++);
 	sio_uart_puts("M27 S0\n"); // Disable SD status auto-report
+	for(int i=0;i<1600;i++);
 	sio_uart_puts("M123 S0\n"); // Disable fan speed auto-report
+	for(int i=0;i<1600;i++);
 	sio_uart_puts("M113 S0\n"); // Disable host keepalive ("echo:busy: processing")
+	for(int i=0;i<1600;i++);
 	sio_uart_puts("M111 S0\n"); // Disable all debug/echo flags
+	for(int i=0;i<1600;i++);
 
         // Clear printer state
         sio_uart_putc(0xff);
@@ -115,28 +121,20 @@ int main(void)
         sio_uart_putc(0xf9);
 
 	// TODO M900K1.8 error is consistent
-	// Error:G2/3 bad parameters is consistent
-	// Error:Serial status mismatch is consistent
+	// echo:Unknown command: "9594.472E35.89629" is this consistent?
+	// Error:G2/3 bad parameters appears resolved
+	// Error:Serial status mismatch appears resolved
 
 	while(1) {
-		// Echo what we receive from the printer and maintain ok buffer
-		// this is the sio uart TODO update up libc names and make it so you can set active console
-		if(uart_rxlen()) {
-			// Shift the ok buffer
-			ok_buf_o = ok_buf_k;
-			ok_buf_k = ok_buf_n;
-			// Receive char to end of buffer
-			uart_rxget(&ok_buf_n, 1);
-			// print what we get to unused 82c52 serial out to monitor printer output
-			uart_putc(ok_buf_n);
-			if (ok_buf_n == '\n')
-				uart_putc('\r');
-		}
-
 		// Read of 1 byte and update state if ready
 		if(get_cassette_byte(&b)) {
 			// Send it to Printer
 			sio_uart_putc(b);
+			/*
+			uart_putc(b);
+			if (b == '\n')
+				uart_putc('\r');
+			*/
 
 			switch(state) {
 				case DISABLED:
@@ -156,6 +154,7 @@ int main(void)
 					switch (b) {
 						case 0xf6:
 						case 0xfa:
+							uart_puts("################### Disabling Packing ##################\n");
 							state = DISABLED;
 							mode = DISABLED;
 							break;
@@ -180,25 +179,29 @@ int main(void)
 				case ENABLED:
 			                if (b == 0xff)
 						state = CMD_SEQ;
-					else if (b & 0xf0 == 0xf0 || b & 0x0f == 0x0f)
+					else if ((b & 0xf0) == 0xf0 || (b & 0x0f) == 0x0f)
 						state = ESCAPED;
 
 					// Did we send a newline?
-					if (b & 0xf0 == 0xc0 || b & 0x0f == 0x0c) {
+					if ((b & 0xf0) == 0xc0 || (b & 0x0f) == 0x0c) {
 						if (!blank_line) {
-							// Wait for ok\n
-							while ( ! (ok_buf_o == 'o' && ok_buf_k == 'k' && ok_buf_n == '\n') ) {
+							// Blocking wait for ok\n
+							// We are not sending to printer so only jitter is from cassette interrupt
+							ok_buf_o = 0;
+							ok_buf_k = 0;
+							ok_buf_n = 0;
+							do {
 								// Shift the buffer
 								ok_buf_o = ok_buf_k;
 								ok_buf_k = ok_buf_n;
 								// Blocking receive char to end of buffer
-								// this is the sio uart
+								// this is the sio uart TODO update up libc names and make it so you can set active console
 								do {} while(!uart_rxget(&ok_buf_n, 1));
 								// print what we get to unused 82c52 serial out to monitor printer output
 								uart_putc(ok_buf_n);
 								if (ok_buf_n == '\n')
 									uart_putc('\r');
-							}
+							} while ( ! (ok_buf_o == 'o' && ok_buf_k == 'k' && ok_buf_n == '\n') );
 						}
 
 						blank_line = TRUE;

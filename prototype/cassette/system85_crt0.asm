@@ -237,13 +237,17 @@ CI5:
         inc     l               ;bump buf put index
         ld      a,(_getidx)     ;peek the get index
         cp      l               ;compare with put
-; TODO change this to jnz sio_i_notfull and when full inc _getidx to throw out old data
-; and set an overflow flag
-        jp      z,sio_i_skip    ;put==get means buffer full
+	jp	nz, sio_not_full
+
+	; Blow away oldest byte in buffer
+        ld      a,(_getidx)     ;get the buffer get index
+	inc	a
+	ld	(_getidx), a
+	;TODO  and set an overflow flag
 	;call _led_on
+sio_not_full:
         ld      a,l             ;updated put index to a
         ld      (_putidx),a     ;and store it
-sio_i_skip:
 	ei
 	pop	bc
 	pop	hl
