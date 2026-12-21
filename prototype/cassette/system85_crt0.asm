@@ -67,7 +67,7 @@ BITTIME    equ  0113H
 HALFBIT    equ  010AH
 BITSOUT    equ  9
 BITSIN     equ  8
-STOPBITS   equ  2    ;Ignored for Receive
+STOPBITS   equ  1    ;Ignored for Receive
 
 ;pspiclk equ  20H    ;DUMMY WRITE TO GENERATE CLOCK
 ;pselect equ  30H    ;TWO BIT OUTPUT REGISTER

@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "system85.h"
 
-#define BUFSIZE 2048
+#define BUFSIZE 1024*16
 
 #define TRUE 1
 #define FALSE 0
@@ -44,6 +44,13 @@ void add_cassette_byte(unsigned char b)
 	
 	cas_buf[cas_putidx] = b;
 	cas_putidx = next;
+}
+
+void uart_print_hex(uint8_t val) {
+	static const char hex_chars[] = "0123456789ABCDEF";
+	        
+	uart_putc(hex_chars[(val >> 4) & 0x0F]); // High nibble
+	uart_putc(hex_chars[val & 0x0F]);        // Low nibble
 }
 
 // 1 == got a byte
@@ -120,21 +127,23 @@ int main(void)
         sio_uart_putc(0xff);
         sio_uart_putc(0xf9);
 
-	// TODO M900K1.8 error is consistent
+	// TODO M900K1.8 error is consistent. Firmware needs linear advance enabled
 	// echo:Unknown command: "9594.472E35.89629" is this consistent?
+	// Glitches right after :::echo:Unknown command: "7Y99.077E9.22575" should have sent "G1 X77.407 Y99.077 E9.22575"
 	// Error:G2/3 bad parameters appears resolved
 	// Error:Serial status mismatch appears resolved
+	//
+	// what is the deal with :::kK\xf8ok seems like very consistent garbage
 
 	while(1) {
 		// Read of 1 byte and update state if ready
 		if(get_cassette_byte(&b)) {
 			// Send it to Printer
 			sio_uart_putc(b);
-			/*
-			uart_putc(b);
-			if (b == '\n')
-				uart_putc('\r');
-			*/
+			//uart_putc('\\');
+			//uart_putc('x');
+			//uart_print_hex(b);
+			//uart_putc(b);
 
 			switch(state) {
 				case DISABLED:
@@ -184,10 +193,17 @@ int main(void)
 
 					// Did we send a newline?
 					if ((b & 0xf0) == 0xc0 || (b & 0x0f) == 0x0c) {
+						// Echo plain text newline after encoded newline
+						//uart_putc('\n');
+						//uart_putc('\r');
+						//uart_putc(':');
+						//uart_putc(':');
+						//uart_putc(':');
+
 						if (!blank_line) {
 							// Blocking wait for ok\n
 							// We are not sending to printer so only jitter is from cassette interrupt
-							ok_buf_o = 0;
+							//ok_buf_o = 0;
 							ok_buf_k = 0;
 							ok_buf_n = 0;
 							do {
@@ -198,11 +214,13 @@ int main(void)
 								// this is the sio uart TODO update up libc names and make it so you can set active console
 								do {} while(!uart_rxget(&ok_buf_n, 1));
 								// print what we get to unused 82c52 serial out to monitor printer output
-								uart_putc(ok_buf_n);
-								if (ok_buf_n == '\n')
-									uart_putc('\r');
+								//uart_putc(ok_buf_n);
+								//if (ok_buf_n == '\n')
+								//	uart_putc('\r');
 							} while ( ! (ok_buf_o == 'o' && ok_buf_k == 'k' && ok_buf_n == '\n') );
 						}
+						//uart_putc('\n');
+						//uart_putc('\r');
 
 						blank_line = TRUE;
 					}
