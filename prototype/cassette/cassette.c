@@ -28,7 +28,7 @@ unsigned char cas_buf[BUFSIZE];
 volatile unsigned int cas_putidx;
 volatile unsigned int cas_getidx;
 
-// Called by ISR TODO non-critical section
+// Called by ISR non-critical section
 void add_cassette_byte(unsigned char b)
 {
 	// Buffer full check (account for rollover)
@@ -63,6 +63,14 @@ int get_cassette_byte(unsigned char *b)
 	return 1;
 }
 
+void sio_uart_puts(char *s)
+{
+	// Static makes far more efficient ASM for 8085
+	static char c;
+	while( c = *(s++) )
+		sio_uart_putc(c);
+}
+
 // TODO funciton to abort print and return to normal mode called on fault
 
 int main(void)
@@ -93,10 +101,22 @@ int main(void)
 	sio_uart_putc('\n');
 	sio_uart_putc('\n');
 
+	// Silence the printer to avoid UART corruption issues
+	sio_uart_puts("M155 S0\n"); // Disable temperature auto-report
+	sio_uart_puts("M154 S0\n"); // Disable position auto-report
+	sio_uart_puts("M27 S0\n"); // Disable SD status auto-report
+	sio_uart_puts("M123 S0\n"); // Disable fan speed auto-report
+	sio_uart_puts("M113 S0\n"); // Disable host keepalive ("echo:busy: processing")
+	sio_uart_puts("M111 S0\n"); // Disable all debug/echo flags
+
         // Clear printer state
         sio_uart_putc(0xff);
         sio_uart_putc(0xff);
         sio_uart_putc(0xf9);
+
+	// TODO M900K1.8 error is consistent
+	// Error:G2/3 bad parameters is consistent
+	// Error:Serial status mismatch is consistent
 
 	while(1) {
 		// Echo what we receive from the printer and maintain ok buffer
@@ -127,7 +147,7 @@ int main(void)
 				case CMD_SEQ:
 					// 2nd FF of command sequence
 					if (b == 0xff)
-						state = CMD_SEQ;
+						state = PROC_CMD;
 					// FF can indicate character escape when enabled
 					else if (mode != DISABLED)
 						state = ENABLED;

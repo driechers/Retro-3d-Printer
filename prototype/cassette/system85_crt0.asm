@@ -65,8 +65,9 @@ puart_msr  equ  83H
 
 BITTIME    equ  0113H
 HALFBIT    equ  010AH
-BITSOUT    equ  11
+BITSOUT    equ  9
 BITSIN     equ  8
+STOPBITS   equ  2    ;Ignored for Receive
 
 ;pspiclk equ  20H    ;DUMMY WRITE TO GENERATE CLOCK
 ;pselect equ  30H    ;TWO BIT OUTPUT REGISTER
@@ -134,10 +135,10 @@ trap:   ret                     ;TRAP not used
 rst5:   ret                     ;RST5 not used
         defs    $2C-ASMPC
 
-rst55:  di                      ;RST5.5 82c52 uart dr
+rst55:                          ;RST5.5 82c52 uart dr
 	jp	intr55
         defs    $30-ASMPC
-
+; TODO can we fit critical seciton here and blow away rst6?
 rst6:   ret                     ;RST6 not used
         defs    $34-ASMPC
 
@@ -164,9 +165,9 @@ rst75:  di                      ;RST7.5 timer isr
 intr55:
 	; Minimize critcal section by masking off RST5.5 and enabling 6.5
         push    af
-	;ld      a,1Dh		; 0b00011101 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 masked
-        ;sim                     ;SET THE NEW MASK
-        ;ei                      ;ENABLE INTERRUPT
+	ld      a,1Dh		; 0b00011101 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 masked
+        sim                     ;SET THE NEW MASK
+        ei                      ;ENABLE INTERRUPT
 	; END Critical Section
 	; Preserve Remaining Registers
         push    hl
@@ -186,8 +187,8 @@ i_skip:
 	pop	bc
 	pop     hl
 	; Unmask This Interrupt
-	;ld      a,1Ch		; 0b00011100 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 unmasked
-        ;sim                     ;SET THE NEW MASK
+	ld      a,1Ch		; 0b00011100 Reset 7.5; set mask; 7.5 masked; 6.5 unmasked; 5.5 unmasked
+        sim                     ;SET THE NEW MASK
         pop     af
         ei
         ret
@@ -285,7 +286,6 @@ _sio_led_off:
 
 ; extern void sio_uart_putc(char c)
 _sio_uart_putc:
-	di
 	pop	de
 	pop	hl
 	push	hl
@@ -294,6 +294,7 @@ _sio_uart_putc:
 	;push	bc
 	mvi     b,BITSOUT       ; Number of output bits
 	xra     a               ; Clear carry for a zero start bit
+	di
 CO1:
 	mvi     a,080H          ; Set the MSB to shift into the SDE flag
 	rar                     ; Shift one into SDE and carry into SOD flag
@@ -311,7 +312,19 @@ CO2:
 	mov     c,a             ; Store rotated data
 	dcr     b
 	jnz     CO1             ; Send next bit
-	ei
+	ei			; Enable interrupts before sending stop bits
+
+	mvi	a, 0C0H		; Set stop bit(s) high
+	sim
+
+	mvi	c,STOPBITS
+CO3:
+	lxi     h,BITTIME       ; Load the time delay for one bit width
+CO4:
+	dcr     l               ; Wait for bit time
+	jnz     CO4
+	dcr	c
+	jnz     CO3
 	ret
 
 
@@ -363,7 +376,6 @@ target_init:
         ret
 
 ;-------------------------------------------------------------------------
-; TODO double check understanding of memory map
         defc    __crt_org_bss = CRT_ORG_BSS
         defc    __crt_model = 1
 
