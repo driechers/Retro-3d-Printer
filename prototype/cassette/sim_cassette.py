@@ -30,21 +30,23 @@ with open(sys.argv[1], 'rb') as f:
         ser.write(b'y') # Confirm
 
         while ser.in_waiting > 0:
-            line = ser.readline().decode('ascii', errors='backslashreplace').strip()
-            if len(line):
-                print(line)
+            line = ser.readline().decode('utf-8', errors='backslashreplace').strip()
+            #if len(line):
+            #    print(line)
 
         # Dump the file
-        print('Dumping File')
+        #print('###################### Dumping File #####################')
         i = 0
         while (one_byte := f.read(1)):
             #print('\r%d'%i, end='')
             i+=1
             ser.write(one_byte)
-            time.sleep(.00825) # So we don't overrun bus pirate running at 1200
+            time.sleep(.01) # So we don't overrun bus pirate running at 1200
             if ser.in_waiting > 0:
                 b = ser.read(1)
                 if b:
-                    print(b.decode('ascii', errors='backslashreplace'), end='')
+                    print(b.decode('utf-8', errors='backslashreplace'), end='')
+                    #sys.stdout.buffer.write(b)
+                    #sys.stdout.buffer.flush()
 
     
